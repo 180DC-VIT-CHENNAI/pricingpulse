@@ -3,15 +3,18 @@
   "version": "1.0.0",
   "description": "Dynamic pricing workspace: elasticity, discounts, tiers and billing quotes",
   "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "dependencies": {
     "better-sqlite3": "12.4.1",
-    "cookie-parser": "1.4.5",
-    "cors": "2.8.5",
+    "cookie-parser": "1.4.7",
     "dotenv": "8.6.0",
-    "express": "4.17.1",
-    "jsonwebtoken": "8.5.1"
+    "express": "4.22.3",
+    "jsonwebtoken": "9.0.3"
   }
 }
