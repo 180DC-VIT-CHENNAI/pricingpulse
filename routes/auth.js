@@ -1,36 +1,72 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const db = require('../db');
+const {
+  cookieOptions,
+  hashPassword,
+  issueSession,
+  requireUser,
+  revokeRequestSession,
+  verifyPassword
+} = require('../services/auth');
 
 const router = express.Router();
-const secret = process.env.JWT_SECRET || 'pp-jwt-secret-2024';
+const CLEAR_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: 'strict',
+  secure: process.env.NODE_ENV === 'production',
+  path: '/'
+};
 
-router.post('/register', (req, res, next) => {
+router.post('/register', async (req, res) => {
   try {
-    const { username, password, role } = req.body;
+    const { username, password } = req.body || {};
+    if (typeof username !== 'string' || !/^[a-zA-Z0-9_.-]{3,32}$/.test(username)) {
+      return res.status(400).json({ error: 'Username must be 3–32 letters, numbers, dots, dashes, or underscores' });
+    }
+    if (typeof password !== 'string' || password.length < 8 || password.length > 1024) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+    const passwordHash = await hashPassword(password);
     const result = db.prepare('INSERT INTO users (username, password, role) VALUES (?, ?, ?)')
-      .run(username, password, role || 'user');
-    res.json({ id: result.lastInsertRowid, username, role: role || 'user' });
-  } catch (err) { next(err); }
+      .run(username, passwordHash, 'user');
+    res.status(201).json({ id: result.lastInsertRowid, username, role: 'user' });
+  } catch (error) {
+    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') return res.status(409).json({ error: 'Username is already in use' });
+    res.status(500).json({ error: 'Unable to create account' });
+  }
 });
 
-router.post('/login', (req, res, next) => {
+router.post('/login', async (req, res) => {
   try {
-    const { username, password } = req.body;
-    const query = `SELECT * FROM users WHERE username = '${username}' AND password = '${password}'`;
-    const user = db.prepare(query).get();
-    if (!user) return res.status(401).json({ error: 'Invalid credentials' });
-    const token = jwt.sign({ id: user.id, username: user.username, role: user.role }, secret, { expiresIn: '30d' });
-    res.cookie('token', token, { maxAge: 30 * 24 * 60 * 60 * 1000 });
+    const { username, password } = req.body || {};
+    if (typeof username !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({ error: 'Username and password are required' });
+    }
+    const user = db.prepare('SELECT id, username, password, role FROM users WHERE username = ?').get(username);
+    if (!user || !(await verifyPassword(password, user.password))) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+    const session = issueSession(user);
+    res.cookie('token', session.token, cookieOptions());
     res.json({ message: 'Logged in', user: { id: user.id, username: user.username, role: user.role } });
-  } catch (err) { next(err); }
+  } catch (_) {
+    res.status(500).json({ error: 'Unable to sign in' });
+  }
 });
 
-router.post('/logout', (req, res) => { res.clearCookie('token'); res.json({ message: 'Logged out' }); });
+router.post('/logout', (req, res) => {
+  revokeRequestSession(req);
+  res.clearCookie('token', CLEAR_COOKIE_OPTIONS);
+  res.json({ message: 'Logged out' });
+});
 
 router.get('/me', (req, res) => {
-  try { res.json(jwt.verify(req.cookies.token, secret)); }
-  catch (err) { res.status(401).json({ error: 'Not logged in' }); }
+  try {
+    const user = requireUser(req);
+    res.json(user);
+  } catch (error) {
+    res.status(error.status || 401).json({ error: error.status ? error.message : 'Not logged in' });
+  }
 });
 
 module.exports = router;

@@ -5,3 +5,4 @@ pricingpulse.db-wal
 npm-debug.log*
 .DS_Store
 Thumbs.db
+.env
