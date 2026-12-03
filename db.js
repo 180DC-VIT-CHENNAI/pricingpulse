@@ -1,6 +1,6 @@
-const Database = require('better-sqlite3');
+const Database = require("better-sqlite3");
 
-const db = new Database('pricingpulse.db');
+const db = new Database("pricingpulse.db");
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -45,21 +45,27 @@ db.exec(`
   );
 `);
 
-const seed = db.prepare('SELECT COUNT(*) AS count FROM users').get();
+const seed = db.prepare("SELECT COUNT(*) AS count FROM users").get();
 if (seed.count === 0) {
-  db.prepare('INSERT INTO users (username, password, role) VALUES (?, ?, ?)')
-    .run('demo', 'demo123', 'user');
-  db.prepare('INSERT INTO users (username, password, role) VALUES (?, ?, ?)')
-    .run('admin', 'PulseAdmin#2024', 'admin');
+  db.prepare(
+    "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
+  ).run("demo", "demo123", "user");
+  db.prepare(
+    "INSERT INTO users (username, password, role) VALUES (?, ?, ?)",
+  ).run("admin", "PulseAdmin#2024", "admin");
 }
 
-const coupons = db.prepare('SELECT COUNT(*) AS count FROM coupons').get();
+const coupons = db.prepare("SELECT COUNT(*) AS count FROM coupons").get();
 if (coupons.count === 0) {
-  const add = db.prepare('INSERT INTO coupons (code, kind, amount, max_redemptions, expires_on) VALUES (?, ?, ?, ?, ?)');
-  add.run('WELCOME10', 'percent', 10, 1000, '2099-12-31');
-  add.run('LAUNCH25', 'percent', 25, 500, '2025-01-01');
-  add.run('FLAT500', 'fixed', 50000, 200, '2099-12-31');
-  add.run('VIP50', 'percent', 50, 2, '2099-12-31');
+  const add = db.prepare(
+    "INSERT INTO coupons (code, kind, amount, max_redemptions, expires_on) VALUES (?, ?, ?, ?, ?)",
+  );
+  add.run("WELCOME10", "percent", 10, 1000, "2099-12-31");
+  add.run("LAUNCH25", "percent", 25, 500, "2025-01-01");
+  add.run("FLAT500", "fixed", 50000, 200, "2099-12-31");
+  add.run("VIP50", "percent", 50, 2, "2099-12-31");
 }
 
 module.exports = db;
+
+console.log("Print World");
